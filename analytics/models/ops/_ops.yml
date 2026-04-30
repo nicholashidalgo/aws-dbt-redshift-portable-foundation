@@ -1,0 +1,38 @@
+version: 2
+
+seeds:
+  - name: ops_run_log
+    description: |
+      Operational run log of dbt and ingestion jobs. In production this would
+      be populated by an orchestrator (Airflow, Step Functions, or dbt Cloud)
+      writing one row per job run with status, DQ outcomes, SLA status, and
+      release version. Modeled as a seed here to demonstrate the contract.
+    columns:
+      - name: run_id
+        tests: [not_null, unique]
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['SUCCESS','WARN','FAIL']
+      - name: sla_status
+        tests:
+          - accepted_values:
+              values: ['WITHIN_SLA','SLA_BREACH']
+
+models:
+  - name: ops_sla_daily
+    description: "Daily shipment SLA aggregation by carrier and channel."
+    columns:
+      - name: ship_date
+        tests: [not_null]
+      - name: carrier
+        tests: [not_null]
+      - name: sla_status
+        tests:
+          - accepted_values:
+              values: ['ALERT','WITHIN_SLA']
+
+  - name: ops_reconciliation_summary
+    description: |
+      Single-row reconciliation summary across raw vs staging vs marts.
+      PASS/FAIL signal feeds the manual production approval gate.

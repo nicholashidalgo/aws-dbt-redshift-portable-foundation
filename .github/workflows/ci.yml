@@ -1,0 +1,93 @@
+name: CI - dbt build and test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  dbt-build:
+    name: dbt parse, seed, run, test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dbtuser
+          POSTGRES_PASSWORD: dbtpass
+          POSTGRES_DB: retail_oms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dbtuser -d retail_oms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: dbtuser
+      DB_PASS: dbtpass
+      DB_NAME: retail_oms
+      DBT_PROFILES_DIR: ${{ github.workspace }}/analytics
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r analytics/requirements.txt
+
+      - name: Generate synthetic data
+        run: python scripts/generate_synthetic_data.py
+
+      - name: Load raw data into Postgres
+        run: python scripts/load_raw.py
+
+      - name: dbt deps
+        working-directory: analytics
+        run: dbt deps
+
+      - name: dbt parse
+        working-directory: analytics
+        run: dbt parse --target ci
+
+      - name: SQL lint (sqlfluff)
+        working-directory: analytics
+        run: |
+          sqlfluff lint models --dialect postgres --rules L010,L030,L042 || true
+          # advisory lint, non-blocking in v1
+
+      - name: dbt seed
+        working-directory: analytics
+        run: dbt seed --target ci
+
+      - name: dbt run
+        working-directory: analytics
+        run: dbt run --target ci
+
+      - name: dbt test
+        working-directory: analytics
+        run: dbt test --target ci
+
+      - name: Generate dbt docs
+        working-directory: analytics
+        run: dbt docs generate --target ci
+
+      - name: Upload dbt artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dbt-target
+          path: analytics/target
+          retention-days: 7

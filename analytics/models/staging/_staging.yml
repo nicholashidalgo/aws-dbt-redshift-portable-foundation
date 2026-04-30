@@ -1,0 +1,147 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: "Order header staging with date split and canceled flag."
+    columns:
+      - name: order_id
+        tests: [not_null, unique]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: channel_code
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_channels')
+              field: channel_code
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['CREATED','CONFIRMED','PICKED','SHIPPED','DELIVERED','CANCELED']
+      - name: order_total_amount
+        tests:
+          - not_null
+        # custom singular SQL test for negative totals lives in tests/business_rules/
+
+  - name: stg_order_lines
+    description: "Order lines with net amount calculation."
+    columns:
+      - name: order_line_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: variant_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_product_variants')
+              field: variant_id
+      - name: quantity
+        tests:
+          - not_null
+
+  - name: stg_shipments
+    description: "Shipment events with SLA breach detection and transit time."
+    columns:
+      - name: shipment_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: shipment_status
+        tests:
+          - accepted_values:
+              values: ['PENDING','IN_TRANSIT','DELIVERED','EXCEPTION','RETURNED']
+      - name: sla_breach_flag
+        tests:
+          - accepted_values:
+              values: [0, 1]
+
+  - name: stg_returns
+    description: "Returns with refund amounts."
+    columns:
+      - name: return_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: return_reason
+        tests:
+          - accepted_values:
+              values: ['SIZE_TOO_SMALL','SIZE_TOO_LARGE','NOT_AS_DESCRIBED',
+                       'DEFECT','CHANGED_MIND','WRONG_ITEM','LATE_DELIVERY']
+
+  - name: stg_payments
+    description: "Captured / refunded / failed payment events."
+    columns:
+      - name: payment_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: payment_status
+        tests:
+          - accepted_values:
+              values: ['CAPTURED','REFUNDED','FAILED','PENDING']
+
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        tests: [not_null, unique]
+      - name: region_code
+        tests:
+          - relationships:
+              to: ref('stg_regions')
+              field: region_code
+
+  - name: stg_products
+    columns:
+      - name: product_id
+        tests: [not_null, unique]
+      - name: brand_id
+        tests:
+          - relationships:
+              to: ref('stg_brands')
+              field: brand_id
+
+  - name: stg_product_variants
+    columns:
+      - name: variant_id
+        tests: [not_null, unique]
+      - name: product_id
+        tests:
+          - relationships:
+              to: ref('stg_products')
+              field: product_id
+
+  - name: stg_brands
+    columns:
+      - name: brand_id
+        tests: [not_null, unique]
+
+  - name: stg_channels
+    columns:
+      - name: channel_code
+        tests: [not_null, unique]
+
+  - name: stg_regions
+    columns:
+      - name: region_code
+        tests: [not_null, unique]

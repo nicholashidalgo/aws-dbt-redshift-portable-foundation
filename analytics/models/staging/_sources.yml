@@ -1,0 +1,61 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw landing zone for OMS source data. In Redshift this would be loaded via COPY from S3 raw zone."
+    schema: raw
+    tables:
+      - name: regions
+        columns:
+          - name: region_code
+            tests: [not_null, unique]
+      - name: channels
+        columns:
+          - name: channel_code
+            tests: [not_null, unique]
+      - name: brands
+        columns:
+          - name: brand_id
+            tests: [not_null, unique]
+      - name: products
+        loaded_at_field: launched_date
+        freshness:
+          warn_after: {count: 365, period: day}
+        columns:
+          - name: product_id
+            tests: [not_null, unique]
+      - name: product_variants
+        columns:
+          - name: variant_id
+            tests: [not_null, unique]
+      - name: customers
+        columns:
+          - name: customer_id
+            tests: [not_null, unique]
+      - name: orders
+        loaded_at_field: order_timestamp
+        freshness:
+          warn_after: {count: 30, period: day}
+          error_after: {count: 90, period: day}
+        columns:
+          - name: order_id
+            tests: [not_null, unique]
+      - name: order_lines
+        columns:
+          - name: order_line_id
+            tests: [not_null, unique]
+      - name: shipments
+        loaded_at_field: shipped_at
+        freshness:
+          warn_after: {count: 30, period: day}
+        columns:
+          - name: shipment_id
+            tests: [not_null, unique]
+      - name: returns
+        columns:
+          - name: return_id
+            tests: [not_null, unique]
+      - name: payments
+        columns:
+          - name: payment_id
+            tests: [not_null, unique]

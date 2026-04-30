@@ -1,0 +1,129 @@
+version: 2
+
+models:
+  - name: fct_customer_ml_features
+    description: |
+      Current-period customer feature snapshot. One row per customer, computed
+      as of today (feature_snapshot_date = current_date). Designed for batch
+      scoring (churn risk, LTV, segmentation) and customer monitoring.
+
+      NOT for training historical models. Use fct_order_ml_features, which
+      derives all signals point-in-time as of each order_date.
+    columns:
+      - name: customer_id
+        description: Primary key — one row per customer per snapshot date.
+        tests: [not_null, unique]
+      - name: feature_snapshot_date
+        description: Date this snapshot was computed (current_date at run time).
+        tests: [not_null]
+      - name: order_frequency_30d
+        description: Distinct non-canceled orders in the 30 days ending today.
+      - name: order_frequency_90d
+        description: Distinct non-canceled orders in the 90 days ending today.
+      - name: order_frequency_lifetime
+        description: Lifetime distinct non-canceled orders.
+      - name: avg_order_value
+        description: Lifetime average order total (non-canceled orders only).
+      - name: lifetime_revenue
+        description: Sum of order_total_amount for all non-canceled orders.
+      - name: lifetime_gross_margin
+        description: Sum of gross_margin_amount for all non-canceled orders.
+      - name: gross_margin_rate
+        description: lifetime_gross_margin / lifetime_revenue.
+      - name: return_rate
+        description: Lifetime returns / lifetime orders. 0–1 float.
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0 and return_rate <= 1"
+      - name: late_shipment_rate
+        description: Lifetime shipments with sla_breach_flag=1 / total shipments. 0–1 float.
+      - name: channel_mix_dtc_web
+        description: Share of non-canceled orders placed via DTC_WEB.
+      - name: channel_mix_dtc_app
+        description: Share of non-canceled orders placed via DTC_APP.
+      - name: channel_mix_dtc_retail
+        description: Share of non-canceled orders placed via DTC_RETAIL.
+      - name: days_since_last_order
+        description: Calendar days between today and the most recent non-canceled order. Null for new customers.
+      - name: is_new_customer_flag
+        description: 1 if the customer has never placed an order; 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: is_dormant_flag
+        description: 1 if the customer has prior orders but none in the last 180 days; 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: is_high_returner_flag
+        description: 1 if lifetime return_rate > 30%; 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: region_code
+        description: Customer region from dim_customers.
+      - name: loyalty_tier
+        description: Customer loyalty tier from dim_customers.
+
+  - name: fct_order_ml_features
+    description: |
+      Order-grain ML feature mart. All customer-level signals are derived
+      point-in-time as of order_date, using only activity that occurred
+      BEFORE the current order. Safe for training return-likelihood, churn,
+      and fulfillment-risk models.
+
+      First-order rows (is_first_order_flag = 1) have null or zero prior-history
+      features — handle these as a separate cohort in training pipelines.
+    columns:
+      - name: order_id
+        description: Primary key — one row per non-canceled order.
+        tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('fct_orders')
+              field: order_id
+      - name: customer_id
+        tests: [not_null]
+      - name: feature_snapshot_date
+        description: order_date of the current order (the point-in-time reference).
+        tests: [not_null]
+      - name: order_frequency_30d
+        description: Distinct prior orders in the 30 days before this order.
+      - name: order_frequency_90d
+        description: Distinct prior orders in the 90 days before this order.
+      - name: order_frequency_lifetime
+        description: Distinct prior orders (all time) before this order.
+      - name: avg_order_value
+        description: Average order total across all prior orders before this order.
+      - name: days_since_last_order
+        description: Days between this order_date and the most recent prior order. Null for first orders.
+      - name: order_total_amount
+        description: Total amount of the current order.
+      - name: gross_margin_rate
+        description: Gross margin rate for the current order (gross_margin / net_line_amount).
+      - name: has_sla_breach
+        description: 1 if any shipment for this order breached SLA; 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: has_return
+        description: 1 if any return was recorded for this order; 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: return_rate_prior
+        description: Share of prior orders that had a return. 0 for first-order customers.
+      - name: late_shipment_rate_prior
+        description: Share of prior orders with an SLA breach. 0 for first-order customers.
+      - name: channel_mix_dtc_web
+        description: Share of prior orders placed via DTC_WEB.
+      - name: channel_mix_dtc_app
+        description: Share of prior orders placed via DTC_APP.
+      - name: channel_mix_dtc_retail
+        description: Share of prior orders placed via DTC_RETAIL.
+      - name: is_first_order_flag
+        description: 1 if this is the customer's first order (no prior history); 0 otherwise.
+        tests:
+          - accepted_values:
+              values: [0, 1]

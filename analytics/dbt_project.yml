@@ -1,0 +1,53 @@
+name: 'retail_oms_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'retail_oms_analytics'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Schema layout mirrors S3 zones:
+#   staging      -> "bronze" cleaned source replicas
+#   intermediate -> business logic transforms not surfaced to consumers
+#   marts        -> consumer-facing dimensional models (fact + dim)
+#   features     -> ML-ready feature store layer
+#   ops          -> operational metadata: run logs, SLA, DQ summaries
+models:
+  retail_oms_analytics:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+    features:
+      +schema: features
+      +materialized: table
+    ops:
+      +schema: ops
+      +materialized: table
+
+seeds:
+  retail_oms_analytics:
+    +schema: seeds
+
+vars:
+  # Used by dq macros and freshness checks. Override per environment.
+  dq_recent_days: 30
+  sla_breach_threshold_pct: 5.0   # alert if > 5% of shipments breach SLA
+  release_version: "v0.1.0"

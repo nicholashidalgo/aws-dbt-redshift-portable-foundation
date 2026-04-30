@@ -1,0 +1,108 @@
+name: Release - simulated staging to production promotion
+
+# This workflow demonstrates the staging-to-production release pattern
+# used in regulated enterprise data platforms. It is intentionally
+# illustrative: no real production target is configured in v1, but the
+# control flow (build -> staging -> manual approval -> production -> verify)
+# is real and would map to AWS CodePipeline / CodeBuild + manual approval
+# gates or a dbt Cloud + GitHub Environments setup with required reviewers.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release version tag (e.g. v0.2.0)'
+        required: true
+        default: 'v0.2.0'
+      dry_run:
+        description: 'Dry run (compile only, do not write)'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: 1. Build artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -r analytics/requirements.txt
+      - run: dbt parse --project-dir analytics --profiles-dir analytics
+
+  deploy-staging:
+    name: 2. Deploy to staging
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: dbtuser, POSTGRES_PASSWORD: dbtpass, POSTGRES_DB: retail_oms }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U dbtuser" --health-interval 5s --health-timeout 5s --health-retries 10
+    # These credentials are for the ephemeral CI Postgres container only.
+    # Production deployments must use GitHub Actions Secrets or a cloud secret
+    # manager (e.g. AWS Secrets Manager) — never hardcode real credentials here.
+    env:
+      DB_HOST: localhost
+      DB_USER: dbtuser
+      DB_PASS: dbtpass
+      DB_NAME: retail_oms
+      DBT_PROFILES_DIR: ${{ github.workspace }}/analytics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -r analytics/requirements.txt
+      - run: python scripts/generate_synthetic_data.py
+      - run: python scripts/load_raw.py
+      - working-directory: analytics
+        run: dbt deps
+      - working-directory: analytics
+        run: |
+          dbt seed --target staging
+          dbt run --target staging
+          dbt test --target staging
+
+  approval:
+    name: 3. Manual production approval
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production-approval
+      # In real GitHub Environments, attach required reviewers here.
+      # That gate is what blocks production deploys until a human approves.
+    steps:
+      - run: echo "Production deploy approved for ${{ github.event.inputs.release_version }}"
+
+  deploy-production:
+    name: 4. Deploy to production
+    needs: approval
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Document production deploy
+        run: |
+          echo "Release ${{ github.event.inputs.release_version }} promoted to production"
+          echo "In a live setup, this step would:"
+          echo "  - run dbt build --target prod against Redshift"
+          echo "  - publish dbt docs to S3 + CloudFront"
+          echo "  - emit run summary to ops_run_log table"
+          echo "  - alert on any DQ regression vs prior release"
+          echo "  - tag git commit with release version"
+
+  post-verify:
+    name: 5. Post-deploy verification
+    needs: deploy-production
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Post-deploy verification:"
+          echo "  - check ops_reconciliation_summary.recon_status = 'PASS'"
+          echo "  - check ops_sla_daily.sla_status = 'WITHIN_SLA' for last 24h"
+          echo "  - check ops_run_log most-recent run.status = 'SUCCESS'"
+          echo "If any check fails, trigger rollback workflow (not implemented in v1)."

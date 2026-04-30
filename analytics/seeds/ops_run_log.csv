@@ -1,0 +1,11 @@
+run_id,job_name,environment,started_at,ended_at,status,rows_processed,dq_checks_passed,dq_checks_failed,sla_status,release_version,approved_by,rollback_required
+RUN-2026-04-29-001,daily_full_refresh,prod,2026-04-29T02:00:00Z,2026-04-29T02:14:32Z,SUCCESS,112349,72,0,WITHIN_SLA,v0.1.0,n.hidalgo,false
+RUN-2026-04-29-002,hourly_orders_incremental,prod,2026-04-29T08:00:00Z,2026-04-29T08:01:11Z,SUCCESS,1842,18,0,WITHIN_SLA,v0.1.0,auto-approval,false
+RUN-2026-04-29-003,hourly_orders_incremental,prod,2026-04-29T09:00:00Z,2026-04-29T09:01:08Z,SUCCESS,1751,18,0,WITHIN_SLA,v0.1.0,auto-approval,false
+RUN-2026-04-29-004,hourly_orders_incremental,prod,2026-04-29T10:00:00Z,2026-04-29T10:01:21Z,WARN,1903,17,1,WITHIN_SLA,v0.1.0,auto-approval,false
+RUN-2026-04-29-005,nightly_features_refresh,prod,2026-04-29T03:00:00Z,2026-04-29T03:18:42Z,SUCCESS,8000,12,0,WITHIN_SLA,v0.1.0,n.hidalgo,false
+RUN-2026-04-30-001,daily_full_refresh,prod,2026-04-30T02:00:00Z,2026-04-30T02:13:55Z,SUCCESS,112401,72,0,WITHIN_SLA,v0.1.0,n.hidalgo,false
+RUN-2026-04-30-002,hourly_orders_incremental,staging,2026-04-30T07:30:00Z,2026-04-30T07:31:02Z,SUCCESS,1820,18,0,WITHIN_SLA,v0.2.0-rc1,auto-approval,false
+RUN-2026-04-30-003,deploy_release,prod,2026-04-30T13:00:00Z,2026-04-30T13:04:18Z,SUCCESS,0,0,0,WITHIN_SLA,v0.2.0,n.hidalgo,false
+RUN-2026-04-28-009,nightly_features_refresh,prod,2026-04-28T03:00:00Z,2026-04-28T03:42:11Z,FAIL,0,12,3,SLA_BREACH,v0.1.0,n.hidalgo,true
+RUN-2026-04-28-010,nightly_features_refresh_retry,prod,2026-04-28T04:30:00Z,2026-04-28T04:51:33Z,SUCCESS,8000,12,0,WITHIN_SLA,v0.1.0,n.hidalgo,false

@@ -1,0 +1,4 @@
+dbt-core==1.10.*
+dbt-postgres==1.10.*
+psycopg2-binary
+sqlfluff

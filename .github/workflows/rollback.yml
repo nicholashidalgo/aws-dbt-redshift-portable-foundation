@@ -1,0 +1,106 @@
+name: Rollback - restore prior release
+
+# Triggered manually when a bad release is detected post-promotion.
+# Intended control flow:
+#   1. Validate the rollback target version exists in git tags / run log.
+#   2. Check out the matching code at that version.
+#   3. Run dbt build against the target environment using prior model code.
+#   4. Run reconciliation checks to confirm the rollback is clean.
+#   5. Publish a rollback summary entry to ops_run_log.
+#
+# In a live setup this job would:
+#   - fetch dbt artifacts from S3 artifact store for the target version
+#   - run dbt build --target prod --select state:modified+ against Redshift
+#   - verify ops_reconciliation_summary.recon_status = 'PASS'
+#   - tag the rollback run in ops_run_log with rollback_required = true
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollback_to_version:
+        description: 'Git tag / release version to roll back to (e.g. v0.1.0)'
+        required: true
+      environment:
+        description: 'Target environment (staging | production)'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  validate:
+    name: 1. Validate rollback target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm version tag exists
+        run: |
+          echo "Rolling back to: ${{ github.event.inputs.rollback_to_version }}"
+          echo "Target environment: ${{ github.event.inputs.environment }}"
+          echo "In a live setup: verify git tag exists and dbt artifacts are in S3."
+          git log --oneline -5
+
+  restore:
+    name: 2. Restore prior release artifacts
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.rollback_to_version }}
+      - name: Confirm checkout at rollback version
+        run: |
+          echo "Checked out at: $(git log --oneline -1)"
+          echo "In a live setup: download dbt manifest.json from the S3 artifact"
+          echo "store for this version and use it as the state reference."
+
+  rebuild:
+    name: 3. Rebuild data products at rollback version
+    needs: restore
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event.inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.rollback_to_version }}
+      - name: Run dbt build at prior version
+        run: |
+          echo "In a live setup this step would:"
+          echo "  - pip install -r analytics/requirements.txt"
+          echo "  - dbt deps"
+          echo "  - dbt build --target ${{ github.event.inputs.environment }} --full-refresh"
+          echo "    (--full-refresh required if column types or names changed)"
+          echo "  - Capture run_results.json as rollback artifact"
+
+  verify:
+    name: 4. Reconciliation checks
+    needs: rebuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm reconciliation passes
+        run: |
+          echo "In a live setup this step would:"
+          echo "  - query ops_reconciliation_summary.recon_status — must be PASS"
+          echo "  - query ops_sla_daily.sla_status for the last 24h — must be WITHIN_SLA"
+          echo "  - query ops_run_log most-recent entry — must be SUCCESS or ROLLBACK"
+          echo "If any check fails, page on-call and halt."
+
+  publish-summary:
+    name: 5. Publish rollback summary
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write rollback entry to ops_run_log
+        run: |
+          echo "In a live setup this step would INSERT a row into ops_run_log:"
+          echo "  job_name:         rollback"
+          echo "  environment:      ${{ github.event.inputs.environment }}"
+          echo "  status:           ROLLBACK"
+          echo "  release_version:  ${{ github.event.inputs.rollback_to_version }}"
+          echo "  approved_by:      ${{ github.actor }}"
+          echo "  rollback_required: true"

@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: |
+      Order-grain fact. One row per order_id. Joins enriched orders to line
+      aggregates, shipment SLA flags, and return aggregates. Primary fact for
+      revenue, margin, fulfillment, and return analytics.
+    columns:
+      - name: order_id
+        description: Surrogate key, one row per order
+        tests: [not_null, unique]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: channel_code
+        tests: [not_null]
+      - name: order_date
+        tests: [not_null]
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['CREATED','CONFIRMED','PICKED','SHIPPED','DELIVERED','CANCELED']
+      - name: order_total_amount
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
+      - name: gross_margin_amount
+        description: Net line revenue minus standard COGS
+      - name: has_sla_breach
+        tests:
+          - accepted_values:
+              values: [0, 1]
+
+  - name: fct_order_lines
+    description: "Line-grain fact for product- and SKU-level analytics."
+    columns:
+      - name: order_line_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fct_orders')
+              field: order_id
+      - name: product_id
+        tests:
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: gross_margin_rate
+        description: gross_margin_amount / net_line_amount. Null when net_line_amount is zero.
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "is null or (gross_margin_rate >= -2 and gross_margin_rate <= 1)"
+
+  - name: fct_shipments
+    description: "Shipment-grain fact for fulfillment SLA reporting."
+    columns:
+      - name: shipment_id
+        tests: [not_null, unique]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fct_orders')
+              field: order_id
+
+  - name: dim_customers
+    columns:
+      - name: customer_id
+        tests: [not_null, unique]
+
+  - name: dim_products
+    columns:
+      - name: product_id
+        tests: [not_null, unique]

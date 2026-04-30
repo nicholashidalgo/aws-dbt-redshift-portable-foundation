@@ -1,0 +1,52 @@
+retail_oms_analytics:
+  target: dev
+  outputs:
+    # ----- Local development against Postgres -----
+    dev:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      user: "{{ env_var('DB_USER', 'dbtuser') }}"
+      password: "{{ env_var('DB_PASS', 'dbtpass') }}"
+      port: "{{ env_var('DB_PORT', 5432) | as_number }}"
+      dbname: "{{ env_var('DB_NAME', 'retail_oms') }}"
+      schema: dbt_dev
+      threads: 4
+
+    # ----- CI run inside GitHub Actions (Postgres service container) -----
+    ci:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      user: "{{ env_var('DB_USER', 'dbtuser') }}"
+      password: "{{ env_var('DB_PASS', 'dbtpass') }}"
+      port: "{{ env_var('DB_PORT', 5432) | as_number }}"
+      dbname: "{{ env_var('DB_NAME', 'retail_oms') }}"
+      schema: dbt_ci
+      threads: 4
+
+    # ----- Staging run (Postgres, isolated schema) -----
+    # Used by the release.yml deploy-staging job.  Credentials are the same
+    # ephemeral CI Postgres service; schema is dbt_staging to isolate from dev.
+    staging:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      user: "{{ env_var('DB_USER', 'dbtuser') }}"
+      password: "{{ env_var('DB_PASS', 'dbtpass') }}"
+      port: "{{ env_var('DB_PORT', 5432) | as_number }}"
+      dbname: "{{ env_var('DB_NAME', 'retail_oms') }}"
+      schema: dbt_staging
+      threads: 4
+
+    # ----- Redshift profile (template; not active in v1) -----
+    # Documented for portability. To activate: set DBT_TARGET=prod and provide
+    # AWS_REDSHIFT_* env vars + an IAM role with COPY-from-S3 permission.
+    prod:
+      type: redshift
+      host: "{{ env_var('AWS_REDSHIFT_HOST', '') }}"
+      user: "{{ env_var('AWS_REDSHIFT_USER', '') }}"
+      password: "{{ env_var('AWS_REDSHIFT_PASSWORD', '') }}"
+      port: 5439
+      dbname: "{{ env_var('AWS_REDSHIFT_DATABASE', 'retail_oms') }}"
+      schema: dbt_prod
+      threads: 4
+      sslmode: require
+      # ra3_node is a provisioned-cluster parameter; omit for Redshift Serverless.
