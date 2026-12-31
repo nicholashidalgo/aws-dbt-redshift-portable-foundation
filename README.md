@@ -166,9 +166,9 @@ Two feature marts demonstrate the foundation for downstream ML use cases:
 - **PII**: Synthetic data only. Customer email and full name in this repo are generated; never load real PII into a portfolio repo.
 - **Compliance**: The data contract pattern documented per source means schema changes require a versioned data contract update, not a silent column add.
 
-## How This Maps to a Senior Manager, Data & ML Engineering Role
+## Where to Find Each Practice
 
-| JD requirement | Where in this repo |
+| Practice | Where in this repo |
 |---|---|
 | dbt as the primary transformation framework, with testing, documentation, CI/CD, and release practices | `analytics/dbt_project.yml`, `_staging.yml`, `_marts.yml`, `_features.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` |
 | Scalable ingestion, transformation, and delivery pipelines with reliability, performance, and cost considerations | `scripts/load_raw.py`, [`docs/REDSHIFT_PORTABILITY.md`](docs/REDSHIFT_PORTABILITY.md) cost/perf section |

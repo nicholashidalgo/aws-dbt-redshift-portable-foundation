@@ -1,6 +1,6 @@
 # Code Review Summary
 
-Two independent code reviews were conducted before publication: one from a hiring-manager lens for a Sr. Manager Data & ML Engineering role, and one from a portfolio-readiness lens.
+Two self-reviews were done before publication: one of the engineering, and one of the documentation.
 
 ## Aggregate finding
 
